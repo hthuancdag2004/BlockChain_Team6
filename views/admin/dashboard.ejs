@@ -1,0 +1,190 @@
+<%- include('../partials/header') %>
+
+<div class="container">
+    <div class="page-header">
+        <h1>⚙️ Quản Trị Chứng Chỉ</h1>
+        <p>Cấp, quản lý và thu hồi chứng chỉ trên Blockchain</p>
+    </div>
+
+    <!-- ── Khu vực Admin ── -->
+    <div style="margin-bottom: 2rem;">
+        <button id="btnConnectWallet" class="btn btn-outline" style="margin-bottom: 1rem;">🦊 Kết nối MetaMask Admin</button>
+        <span id="walletAddressDisplay" style="margin-left: 10px; font-family: monospace; color: var(--text-secondary);"></span>
+    </div>
+
+    <div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start;" class="admin-layout">
+
+            <!-- ── Cột trái: Form cấp chứng chỉ ── -->
+            <div>
+                <div class="glass-card animate-fade-in">
+                    <h3 style="margin-bottom:1.5rem;">🎓 Cấp Chứng Chỉ Mới</h3>
+
+                    <form id="issueForm">
+                        <div class="form-group">
+                            <label class="form-label">Mã chứng chỉ *</label>
+                            <input type="text" id="certCode" class="form-input" required placeholder="Ví dụ: CERT-2024-001" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Tên người nhận *</label>
+                            <input type="text" id="recipientName" class="form-input" required placeholder="Ví dụ: Nguyễn Văn A" />
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Khóa Học / Nội Dung *</label>
+                            <input type="text" id="courseName" class="form-input" required />
+                        </div>
+                        
+                        <div class="form-group" style="display: none;">
+                            <label class="form-label">Tên Đơn Vị Cấp</label>
+                            <input type="text" id="issuerName" class="form-input" value="Trung Tâm Đào Tạo ABC" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">File chứng chỉ PDF *</label>
+                            <div class="file-drop" id="file-drop-issue"
+                                ondragover="event.preventDefault();this.classList.add('dragover')"
+                                ondragleave="this.classList.remove('dragover')"
+                                ondrop="handleIssueDrop(event)">
+                                <input type="file" id="certPdf" accept=".pdf" required
+                                    onchange="onPDFSelected()" />
+                                <div class="file-drop-icon">📎</div>
+                                <p class="file-drop-text">
+                                    <strong>Kéo thả PDF</strong> vào đây hoặc click chọn
+                                </p>
+                                <p id="pdf-file-name" style="margin-top:.5rem;color:var(--primary);font-size:.85rem;"></p>
+                            </div>
+                        </div>
+
+                        <!-- Status từng bước -->
+                        <div id="issueStatus" class="mt-20" style="margin-top: 1rem; font-size: 0.9rem;"></div>
+
+                        <div style="display:flex; gap:10px; margin-top: 1.5rem;">
+                            <button type="submit" id="btnPrepareIssue" class="btn btn-primary" style="flex:1; justify-content:center;">B1: Upload IPFS</button>
+                            <button type="button" id="btnSignMetaMask" class="btn btn-outline" style="flex:1; justify-content:center;" disabled>B2: Ký MetaMask</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ── Cột phải: Danh sách chứng chỉ ── -->
+            <div>
+                <div class="glass-card animate-fade-in" style="animation-delay:.1s;">
+                    <!-- Thống kê thu gọn -->
+                    <div class="stats-container d-flex" style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <div style="flex: 1; text-align: center; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+                            <h3 style="margin: 0; font-size: 14px; color: var(--text-muted);">Tổng</h3>
+                            <p style="font-size: 24px; font-weight: bold; color: var(--primary);"><%= stats.total %></p>
+                        </div>
+                        <div style="flex: 1; text-align: center; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+                            <h3 style="margin: 0; font-size: 14px; color: var(--text-muted);">Hợp Lệ</h3>
+                            <p style="font-size: 24px; font-weight: bold; color: var(--accent);"><%= stats.valid %></p>
+                        </div>
+                        <div style="flex: 1; text-align: center; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+                            <h3 style="margin: 0; font-size: 14px; color: var(--text-muted);">Thu Hồi</h3>
+                            <p style="font-size: 24px; font-weight: bold; color: var(--danger);"><%= stats.revoked %></p>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+                        <h3 style="margin: 0;">📋 Danh Sách Chứng Chỉ</h3>
+                        <input type="text" id="searchCert" placeholder="Tìm kiếm..." class="form-input" style="width: auto; max-width: 200px; padding: 0.4rem 0.8rem;">
+                    </div>
+                    
+                    <div id="cert-list" class="cert-list" style="max-height: 500px; overflow-y: auto; padding-right: 10px;">
+                        <% if(certificates && certificates.length > 0) { %>
+                            <% certificates.forEach(function(cert) { %>
+                                <div class="cert-card <%= cert.Status === 'Revoked' ? 'revoked' : 'valid' %> cert-item-row">
+                                    <div class="cert-card-header">
+                                        <span class="cert-id"><%= cert.CertCode %></span>
+                                        <span class="cert-status <%= cert.Status === 'Valid' ? 'status-valid' : 'status-revoked' %>">
+                                            <%= cert.Status === 'Valid' ? '✅ Hợp lệ' : '🚫 Đã thu hồi' %>
+                                        </span>
+                                    </div>
+                                    <div class="cert-card-body">
+                                        <div class="cert-field">
+                                            <span>👤 Người nhận:</span> <strong><span class="search-target-name"><%= cert.RecipientName %></span></strong>
+                                        </div>
+                                        <div class="cert-field">
+                                            <span>📅 Ngày cấp:</span> <strong><%= new Date(cert.IssueDate).toLocaleDateString('vi-VN') %></strong>
+                                        </div>
+                                        <div class="cert-field">
+                                            <span>🔗 IPFS:</span> <a href="https://gateway.pinata.cloud/ipfs/<%= cert.IpfsCID %>" target="_blank" class="ipfs-link">Xem File Gốc ↗</a>
+                                        </div>
+                                        <div class="cert-field hash-field">
+                                            <span>🔐 Hash:</span>
+                                            <code><%= cert.FileHash.substring(0, 20) %>...</code>
+                                            <button onclick="copyToClipboard('<%= cert.FileHash %>')" class="btn-copy" title="Sao chép hash">📋</button>
+                                        </div>
+                                    </div>
+                                    <div class="cert-card-actions">
+                                        <button class="btn btn-sm btn-outline btn-qr" data-code="<%= cert.CertCode %>">📱 Xem QR</button>
+                                        <% if(cert.Status === 'Valid') { %>
+                                            <button class="btn btn-sm btn-danger btn-revoke" data-hash="<%= cert.FileHash %>">🚫 Thu Hồi</button>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        <% } else { %>
+                            <div class="empty-state">Chưa có chứng chỉ nào được cấp.</div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal QR Code -->
+<div class="modal-overlay" id="qrModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>📱 QR Code Chứng Chỉ</h3>
+            <button class="modal-close" onclick="document.getElementById('qrModal').style.display='none'">✕</button>
+        </div>
+        <div class="qr-wrapper">
+            <div id="qrcode" style="display: flex; justify-content: center;"></div>
+        </div>
+        <p class="qr-url" id="qrLink" style="margin-top:.75rem; text-align: center; word-break: break-all;"></p>
+        <div style="display:flex;gap:.75rem;margin-top:1.25rem;">
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="copyToClipboard(document.getElementById('qrLink').textContent)">📋 Sao chép link</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('qrModal').style.display='none'">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Search and Filter Logic
+    const searchInput = document.getElementById('searchCert');
+    if (searchInput) {
+        searchInput.addEventListener('keyup', function() {
+            const searchValue = this.value.toLowerCase();
+            const cards = document.querySelectorAll('.cert-item-row');
+            
+            cards.forEach(card => {
+                const certCode = card.querySelector('.cert-id').innerText.toLowerCase();
+                const recipient = card.querySelector('.search-target-name').innerText.toLowerCase();
+                
+                if (certCode.includes(searchValue) || recipient.includes(searchValue)) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    // Modal close when clicking outside
+    document.getElementById('qrModal').addEventListener('click', function(e) {
+        if(e.target === this) this.style.display = 'none';
+    });
+</script>
+
+<style>
+@media(max-width:900px){
+  .admin-layout{ grid-template-columns:1fr!important; }
+}
+</style>
+
+<%- include('../partials/footer') %>

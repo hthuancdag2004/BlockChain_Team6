@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title : 'BlockCert – Xác Thực Chứng Chỉ Blockchain' %></title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Ethers.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
+    <!-- QR Scanner -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- QR Code Gen -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- ── Navbar ── -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <span class="logo">🔐</span>
+                <span>BlockCert</span>
+            </a>
+            <div class="navbar-nav">
+                <a href="/" class="nav-link">🏠 <span>Trang chủ</span></a>
+                <% if((typeof user !== 'undefined' && user !== null) || (typeof admin !== 'undefined' && admin !== null)) { %>
+                    <a href="/verify" class="nav-link">🔍 <span>Xác thực</span></a>
+                    <% if(typeof admin !== 'undefined' && admin !== null) { %>
+                        <a href="/admin/dashboard" class="nav-link">⚙️ <span>Quản trị (<%= admin.FullName %>)</span></a>
+                    <% } else { %>
+                        <a href="/user/dashboard" class="nav-link">Ví Chứng Chỉ (<%= user.FullName %>)</a>
+                    <% } %>
+                    <a href="/logout" class="nav-link" style="color: var(--danger);">Đăng Xuất</a>
+                <% } else { %>
+                    <a href="/login" class="btn-connect-main">Đăng Nhập</a>
+                <% } %>
+            </div>
+        </div>
+    </nav>
+    <div class="page-wrapper">
+    <main>

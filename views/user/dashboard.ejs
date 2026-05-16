@@ -1,0 +1,97 @@
+<%- include('../partials/header') %>
+
+<div class="container">
+    <div class="page-header">
+        <h1>Ví Chứng Chỉ Của Tôi</h1>
+        <p>Xin chào, <%= user.FullName %> (<%= user.Email %>)</p>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 2rem;">
+        <button id="btnAddCert" class="btn btn-primary">+ Thêm Chứng Chỉ</button>
+    </div>
+
+    <!-- Danh sách chứng chỉ -->
+    <div class="features-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));">
+        <% if(myCertificates && myCertificates.length > 0) { %>
+            <% myCertificates.forEach(function(cert) { %>
+                <div class="cert-card <%= cert.Status === 'Valid' ? 'valid' : 'revoked' %>">
+                    <div class="cert-card-header">
+                        <span class="cert-id"><%= cert.CertCode %></span>
+                        <span class="cert-status <%= cert.Status === 'Valid' ? 'status-valid' : 'status-revoked' %>">
+                            <%= cert.Status === 'Valid' ? '✅ Hợp lệ' : '🚫 Đã thu hồi' %>
+                        </span>
+                    </div>
+                    <div class="cert-card-body">
+                        <h3 style="margin-bottom: 0.5rem; font-size: 1.1rem;"><%= cert.CourseName %></h3>
+                        <div class="cert-field"><span>🏛️ Cấp bởi:</span> <strong><%= cert.IssuerName %></strong></div>
+                        <div class="cert-field"><span>📅 Cấp ngày:</span> <strong><%= new Date(cert.IssueDate).toLocaleDateString('vi-VN') %></strong></div>
+                    </div>
+                    <div class="cert-card-actions">
+                        <a href="https://gateway.pinata.cloud/ipfs/<%= cert.IpfsCID %>" target="_blank" class="btn btn-outline btn-sm">Xem PDF Gốc</a>
+                        <a href="/?cert=<%= cert.CertCode %>" class="btn btn-primary btn-sm">Xác Thực Lại</a>
+                    </div>
+                </div>
+            <% }); %>
+        <% } else { %>
+            <div class="glass-card" style="text-align: center; grid-column: 1 / -1; padding: 4rem 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
+                <h3 style="color: var(--text-secondary); margin-bottom: 0.5rem;">Ví của bạn đang trống</h3>
+                <p style="color: var(--text-muted)">Nhấn vào nút "Thêm Chứng Chỉ" và nhập mã để lưu chứng chỉ vào ví.</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<!-- Modal Thêm chứng chỉ -->
+<div id="addCertModal" class="modal-overlay" style="display: none;" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>➕ Thêm Chứng Chỉ Vào Ví</h3>
+            <button class="modal-close close-add">&times;</button>
+        </div>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem;">
+            Nhập mã chứng chỉ mà bạn đã được cấp để lưu trữ vào ví cá nhân.
+        </p>
+        <div class="form-group">
+            <label class="form-label">Mã Chứng Chỉ</label>
+            <input type="text" id="inputAddCertCode" class="form-input" placeholder="Ví dụ: CERT-2026-001">
+        </div>
+        <button id="btnSubmitAdd" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Thêm Vào Ví</button>
+        <div id="addResult" style="margin-top: 1rem; text-align: center; font-size: 0.9rem;"></div>
+    </div>
+</div>
+
+<style>
+    /* Additional fixes if needed, otherwise rely on style.css */
+</style>
+
+<script>
+    const modal = document.getElementById('addCertModal');
+    const btn = document.getElementById('btnAddCert');
+    const span = document.querySelector('.close-add');
+
+    if(btn) btn.onclick = () => modal.style.display = "flex";
+    if(span) span.onclick = () => modal.style.display = "none";
+
+    document.getElementById('btnSubmitAdd').addEventListener('click', async () => {
+        const code = document.getElementById('inputAddCertCode').value;
+        if(!code) return alert("Vui lòng nhập mã chứng chỉ");
+        
+        const res = await fetch('/user/add-certificate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ certCode: code })
+        });
+        
+        const data = await res.json();
+        const resDiv = document.getElementById('addResult');
+        if(data.success) {
+            resDiv.innerHTML = `<span style="color:var(--success)">${data.message}</span>`;
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            resDiv.innerHTML = `<span style="color:var(--danger)">${data.message}</span>`;
+        }
+    });
+</script>
+
+<%- include('../partials/footer') %>
